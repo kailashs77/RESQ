@@ -10,7 +10,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
-from math import asin, cos, isfinite, radians, sin, sqrt
+from math import asin, cos, inf, isfinite, radians, sin, sqrt
 from pathlib import Path
 
 from routing import NoPathError, RouteGraph, SearchStats
@@ -104,6 +104,11 @@ class RoadNetwork:
             for source, edges in self.adjacency.items()
             for edge in edges
         }
+        # Static cost per metre, cheapest first; lets A* find its bound without a full scan.
+        self._static_rates = sorted(
+            (edge.travel_s / edge.length_m, edge_id)
+            for edge_id, (_, edge) in self.edge_index.items()
+        )
         self.graph = RouteGraph(
             (
                 SearchEdge(edge.edge_id, source, edge.target, edge.travel_s)
@@ -115,6 +120,33 @@ class RoadNetwork:
 
     def nearest_node(self, point: GeoPoint) -> str:
         return min(self.nodes, key=lambda node_id: distance_m(point, self.nodes[node_id]))
+
+    def _lowest_cost_per_metre(
+        self, weights: Mapping[str, float], blocked: frozenset[str]
+    ) -> float:
+        """Exact minimum cost/metre over open edges, or zero if every edge is closed.
+
+        Weighted edges are checked directly. The cheapest remaining edge is the first
+        open, unweighted entry in the presorted static list, so nothing can go stale.
+        """
+        static = next(
+            (
+                rate
+                for rate, edge_id in self._static_rates
+                if edge_id not in weights and edge_id not in blocked
+            ),
+            inf,
+        )
+        predicted = min(
+            (
+                cost / self.edge_index[edge_id][1].length_m
+                for edge_id, cost in weights.items()
+                if edge_id not in blocked
+            ),
+            default=inf,
+        )
+        lowest = min(static, predicted)
+        return lowest if isfinite(lowest) else 0.0
 
     def route(
         self,
@@ -134,21 +166,12 @@ class RoadNetwork:
         Unknown/invalid inputs raise ValueError; only disconnection returns None.
         """
         weights = weights or {}
-        if set(weights) - self.edge_index.keys() or set(blocked) - self.edge_index.keys():
+        if any(edge_id not in self.edge_index for ids in (weights, blocked) for edge_id in ids):
             raise ValueError("unknown edge in weights or closure set")
         if any(not isfinite(cost) or cost <= 0 for cost in weights.values()):
             raise ValueError("weights must be finite and positive")
         lower_bound = (
-            min(
-                (
-                    weights.get(edge_id, edge.travel_s) / edge.length_m
-                    for edge_id, (_, edge) in self.edge_index.items()
-                    if edge_id not in blocked
-                ),
-                default=0.0,
-            )
-            if algorithm == "astar"
-            else 0.0
+            self._lowest_cost_per_metre(weights, blocked) if algorithm == "astar" else 0.0
         )
         try:
             result = self.graph.shortest_path(
