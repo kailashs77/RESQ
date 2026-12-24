@@ -23,7 +23,9 @@ from sim.chennai.roads import IncidentPlan, RoadNetwork, demo_plan
 from .forecasting import ForecastBrain
 from .traffic_source import SyntheticTrafficSource
 
+# Virtual signals, placed at a fraction of the whole trip distance from the origin.
 SIGNAL_CHECKPOINTS = (("TL-F1", 0.3), ("TL-F2", 0.6), ("TL-F3", 0.9))
+PRIORITY_REQUEST_ETA_S = 45.0
 
 
 def road_names(path) -> list[str]:
@@ -101,6 +103,7 @@ class DecisionEngine:
             signal_id: IntersectionController(signal_id, CorridorTimings())
             for signal_id, _ in SIGNAL_CHECKPOINTS
         }
+        self._passed_signals: set[str] = set()
         self._mission_epoch = datetime.now(UTC)
 
     def _mission_time(self, now_s: float) -> datetime:
@@ -342,7 +345,7 @@ class DecisionEngine:
         )
         signals = []
         if self._can_move:
-            signals = self._signal_states(now_s, routes[0].eta_s, confidence)
+            signals = self._signal_states(now_s, selected, weights, confidence)
         else:
             # No new priority while stopped/arrived. Existing requests remain
             # subject to the FSM's expiration and maximum preemption timers.
@@ -351,9 +354,9 @@ class DecisionEngine:
                     now_s,
                     None,
                     now_at=self._mission_time(now_s),
-                    ev_passed=status == "arrived",
+                    ev_passed=status == "arrived" or signal_id in self._passed_signals,
                 )
-                for controller in self._controllers.values()
+                for signal_id, controller in self._controllers.items()
             ]
         if (status, action) != self._last_action:
             self._history.append(
@@ -382,13 +385,41 @@ class DecisionEngine:
             active_sources=sources,
         )
 
-    def _signal_states(self, now_s, selected_eta, confidence) -> list[SignalState]:
+    def _time_to_distance(self, path, weights, target_m: float) -> float:
+        """Expected seconds from the vehicle to ``target_m`` further along ``path``."""
+        elapsed, skip = 0.0, self._offset_m
+        for edge_id in path.edges:
+            edge = self.network.edge_index[edge_id][1]
+            available = edge.length_m - skip
+            skip = 0.0
+            rate = weights.get(edge_id, edge.travel_s) / edge.length_m
+            if target_m <= available:
+                return elapsed + target_m * rate
+            elapsed += available * rate
+            target_m -= available
+        return elapsed
+
+    def _signal_states(self, now_s, selected, weights, confidence) -> list[SignalState]:
+        """Request each signal before arrival and release it once passed.
+
+        A detour changes the trip distance, so signals still ahead move with it.
+        A signal that has been passed stays passed.
+        """
         states = []
         now_at = self._mission_time(now_s)
+        trip_m = self._distance_driven_m + selected.distance_m - self._offset_m
         for signal_id, fraction in SIGNAL_CHECKPOINTS:
-            remaining = fraction * selected_eta
+            ahead_m = fraction * trip_m - self._distance_driven_m
+            if ahead_m <= 0:
+                self._passed_signals.add(signal_id)
+            if signal_id in self._passed_signals:
+                states.append(
+                    self._controllers[signal_id].update(now_s, None, now_at=now_at, ev_passed=True)
+                )
+                continue
+            remaining = self._time_to_distance(selected, weights, ahead_m)
             request = None
-            if remaining <= 45:
+            if remaining <= PRIORITY_REQUEST_ETA_S:
                 request = PriorityRequest(
                     request_id=f"{signal_id}-{int(now_s)}",
                     vehicle_id="AMB-01",

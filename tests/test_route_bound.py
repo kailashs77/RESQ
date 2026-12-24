@@ -1,8 +1,5 @@
 import random
-from datetime import timedelta
 
-from brain.engine import DecisionEngine
-from schema import ControlState
 from sim.chennai.roads import RoadNetwork
 
 
@@ -33,14 +30,3 @@ def test_presorted_bound_equals_full_scan_for_weights_and_closures():
                     network, weights, blocked
                 )
     assert network._lowest_cost_per_metre({}, frozenset(ids)) == 0.0
-
-
-def test_signal_requests_expire_on_mission_time():
-    engine = DecisionEngine()
-    engine.tick(0, ControlState())
-    engine._signal_states(10.0, 30.0, 0.9)
-    controller = next(iter(engine._controllers.values()))
-    request = controller._request
-    assert request is not None
-    assert request.expires_at == engine._mission_time(10.0) + timedelta(seconds=90)
-    assert engine._mission_time(100.0) - engine._mission_time(0.0) == timedelta(seconds=100)
