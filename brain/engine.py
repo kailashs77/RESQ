@@ -101,6 +101,11 @@ class DecisionEngine:
             signal_id: IntersectionController(signal_id, CorridorTimings())
             for signal_id, _ in SIGNAL_CHECKPOINTS
         }
+        self._mission_epoch = datetime.now(UTC)
+
+    def _mission_time(self, now_s: float) -> datetime:
+        """Wall-clock instant for ``now_s``, so request expiry follows mission time."""
+        return self._mission_epoch + timedelta(seconds=now_s)
 
     def _road_estimates(self, now_s: float, controls: ControlState) -> dict[str, RoadEstimate]:
         recent = {
@@ -342,7 +347,12 @@ class DecisionEngine:
             # No new priority while stopped/arrived. Existing requests remain
             # subject to the FSM's expiration and maximum preemption timers.
             signals = [
-                controller.update(now_s, None, ev_passed=status == "arrived")
+                controller.update(
+                    now_s,
+                    None,
+                    now_at=self._mission_time(now_s),
+                    ev_passed=status == "arrived",
+                )
                 for controller in self._controllers.values()
             ]
         if (status, action) != self._last_action:
@@ -374,6 +384,7 @@ class DecisionEngine:
 
     def _signal_states(self, now_s, selected_eta, confidence) -> list[SignalState]:
         states = []
+        now_at = self._mission_time(now_s)
         for signal_id, fraction in SIGNAL_CHECKPOINTS:
             remaining = fraction * selected_eta
             request = None
@@ -386,9 +397,9 @@ class DecisionEngine:
                     eta_s=remaining,
                     queue_pcu=4.0,
                     confidence=confidence,
-                    expires_at=datetime.now(UTC) + timedelta(seconds=90),
+                    expires_at=now_at + timedelta(seconds=90),
                 )
-            states.append(self._controllers[signal_id].update(now_s, request))
+            states.append(self._controllers[signal_id].update(now_s, request, now_at=now_at))
         return states
 
 
