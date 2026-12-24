@@ -1,13 +1,13 @@
 scenario,algorithm,repeats,median_ms,p95_ms,median_search_ms,nodes_explored,edges_examined,travel_time_s,status,equal_optimal_cost
-Static baseline,dijkstra,100,2.4576000000000002,3.1624,2.4008000000000003,2061,3848,285.06642317654763,ok,True
-Static baseline,astar,100,1.0488,1.6111,1.00935,503,998,285.06642317654763,ok,True
-Accident closure,dijkstra,100,2.65225,3.271,2.58345,2110,3924,293.96113171447524,ok,True
-Accident closure,astar,100,1.1941,1.6448,1.1438000000000001,556,1074,293.96113171447524,ok,True
-Predicted congestion,dijkstra,100,2.6871,3.664,2.61175,2102,3913,293.83952531192136,ok,True
-Predicted congestion,astar,100,1.76125,2.3744,1.6738,791,1524,293.83952531192136,ok,True
-FIFO forecast departure 0s,dijkstra,100,2.54185,3.3253,2.48745,2061,3848,285.06642317654763,ok,True
-FIFO forecast departure 0s,astar,100,1.0762999999999998,1.4445,1.03735,503,998,285.06642317654763,ok,True
-FIFO forecast departure 600s,dijkstra,100,2.6425,3.3156,2.57755,2111,3926,293.96113171447524,ok,True
-FIFO forecast departure 600s,astar,100,1.2218,1.5512,1.18025,557,1076,293.96113171447524,ok,True
-No path: all origin exits closed,dijkstra,100,0.0029,0.0045,0.0013,1,1,,no_path,True
-No path: all origin exits closed,astar,100,0.005,0.0076,0.0026,1,1,,no_path,True
+Static baseline,dijkstra,100,2.4375999999999998,2.9616,2.3781499999999998,2061,3848,285.06642317654763,ok,True
+Static baseline,astar,100,1.06575,1.2831,1.0231,503,998,285.06642317654763,ok,True
+Accident closure,dijkstra,100,2.48555,2.9895,2.4204499999999998,2110,3924,293.96113171447524,ok,True
+Accident closure,astar,100,1.1765,1.5097,1.1329500000000001,556,1074,293.96113171447524,ok,True
+Predicted congestion,dijkstra,100,2.5715,3.3006,2.49525,2102,3913,293.83952531192136,ok,True
+Predicted congestion,astar,100,1.73445,2.0667,1.6588500000000002,791,1524,293.83952531192136,ok,True
+FIFO forecast departure 0s,dijkstra,100,2.4419,3.0266,2.378,2061,3848,285.06642317654763,ok,True
+FIFO forecast departure 0s,astar,100,1.0538,1.413,1.0143499999999999,503,998,285.06642317654763,ok,True
+FIFO forecast departure 600s,dijkstra,100,2.4766500000000002,3.073,2.4185499999999998,2111,3926,293.96113171447524,ok,True
+FIFO forecast departure 600s,astar,100,1.1658499999999998,1.448,1.1231,557,1076,293.96113171447524,ok,True
+No path: all origin exits closed,dijkstra,100,0.0029,0.0031,0.0012,1,1,,no_path,True
+No path: all origin exits closed,astar,100,0.005,0.0053,0.0025,1,1,,no_path,True
